@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM Optimization Submission Summary</title>
+  <style>
+    :root { --ink:#172033; --muted:#5b667c; --line:#dce3ee; --paper:#fff; --bg:#f4f7fb; --accent:#335cdb; --good:#087f5b; --bad:#b02a37; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 Inter,ui-sans-serif,system-ui,sans-serif; }
+    main { max-width:980px; margin:40px auto; padding:44px; background:var(--paper); box-shadow:0 12px 35px rgba(24,39,75,.10); border-radius:16px; }
+    h1,h2 { line-height:1.2; } h1 { margin:0; font-size:2.25rem; } h2 { margin-top:2.3rem; font-size:1.25rem; }
+    .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:.76rem; }
+    .lead { color:var(--muted); font-size:1.08rem; max-width:760px; }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:28px 0; }
+    .metric { border:1px solid var(--line); border-radius:10px; padding:16px; } .metric b { display:block; color:var(--accent); font-size:1.35rem; } .metric span { color:var(--muted); font-size:.85rem; }
+    table { width:100%; border-collapse:collapse; margin:14px 0; } th,td { padding:12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; } th { color:var(--muted); font-size:.82rem; letter-spacing:.04em; text-transform:uppercase; }
+    .keep { color:var(--good); font-weight:700; } .reject { color:var(--bad); font-weight:700; }
+    code { background:#eef2ff; padding:.12rem .32rem; border-radius:4px; } ul { padding-left:1.2rem; }
+    .note { border-left:4px solid var(--accent); background:#f0f4ff; padding:14px 16px; color:#34415f; }
+    footer { margin-top:34px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
+    @media (max-width:650px) { main { margin:0; border-radius:0; padding:26px; } .metrics { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Final submission report</div>
+  <h1>Small GPT optimization</h1>
+  <p class="lead">The selected CPU-only checkpoint is <code>ckpt.pt</code>. Its recorded evaluation result is <strong>2.2461 bits per byte</strong> after the permitted 2,000 optimizer steps.</p>
+
+  <section class="metrics" aria-label="Final metrics">
+    <div class="metric"><b>2.2461 BPB</b><span>selected evaluation result</span></div>
+    <div class="metric"><b>1,298,880</b><span>checkpoint parameter count</span></div>
+    <div class="metric"><b>2,000</b><span>saved optimizer steps</span></div>
+  </section>
+
+  <h2>Executive summary</h2>
+  <p>Training-recipe changes were evaluated one at a time. AdamW with weight decay and gradient clipping improved the baseline result, and a learning-rate sweep selected 8e-4 as the best recorded setting. No tokenizer rewrite or architecture redesign was retained.</p>
+
+  <h2>Architecture overview</h2>
+  <p>The saved checkpoint configuration defines a causal Transformer with four pre-layer-normalized blocks, four attention heads, embedding width 160, a 4× GELU MLP, learned token and positional embeddings, and a 128-token context window. Attention uses PyTorch scaled-dot-product causal attention. The tokenizer is lossless UTF-8 byte encoding with vocabulary size 256; no tokenizer modifications are part of the selected submission.</p>
+  <div class="note"><strong>Checkpoint provenance:</strong> <code>ckpt.pt</code> saves <code>tie_weights=True</code>. Evaluation loads this saved setting, yielding the reported 1,298,880 parameters, even though the source default in <code>model.py</code> may differ.</div>
+
+  <h2>Optimizer configuration</h2>
+  <ul>
+    <li>Optimizer: AdamW</li>
+    <li>Learning rate: 8e-4</li>
+    <li>Weight decay: 0.1</li>
+    <li>Gradient clipping: global norm 1.0</li>
+    <li>Checkpoint: <code>ckpt.pt</code></li>
+  </ul>
+  <p>AdamW separates decoupled weight decay from adaptive updates, while gradient clipping bounds unusually large updates. The selected learning rate made more progress within the fixed 2,000-step budget in the recorded runs.</p>
+
+  <h2>Experiment record</h2>
+  <table>
+    <thead><tr><th>Run</th><th>Change</th><th>BPB</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Baseline</td><td>2.3718</td><td>Reference</td></tr>
+      <tr><td>2</td><td>AdamW + weight decay + gradient clipping</td><td>2.3531</td><td class="keep">Retained</td></tr>
+      <tr><td>3</td><td>Isolated weight-tying experiment</td><td>2.3962</td><td class="reject">Rejected</td></tr>
+      <tr><td>4</td><td>Learning rate 6e-4</td><td>2.2554</td><td class="keep">Improved</td></tr>
+      <tr><td>5</td><td>Learning rate 8e-4</td><td>2.2461</td><td class="keep">Selected</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Retained and rejected changes</h2>
+  <p><strong>Retained:</strong> AdamW, weight decay 0.1, gradient clipping at 1.0, and the selected learning rate of 8e-4. The saved checkpoint additionally records tied token/output weights, which is the authoritative architecture setting during evaluation.</p>
+  <p><strong>Rejected:</strong> the recorded isolated weight-tying experiment was rejected because its BPB was worse. No broader architecture or tokenizer modifications were retained.</p>
+
+  <h2>Final conclusions</h2>
+  <p>The best recorded result came from conservative, isolated optimization changes rather than a model redesign. The final checkpoint remains below the 2,000,000-parameter cap and is evaluated through the unchanged <code>evaluate.py</code> interface.</p>
+
+  <h2>AI assistance and human decisions</h2>
+  <p>AI assistance was used to inspect repository artifacts and prepare this documentation. The experiment outcomes, BPB values, and final checkpoint selection reported here are limited to the supplied run record and checkpoint metadata; no additional experiments or measurements are claimed.</p>
+
+  <footer>Sources inspected: <code>ckpt.pt</code>, <code>train.py</code>, <code>model.py</code>, <code>tokenizer.py</code>, and <code>evaluate.py</code>.</footer>
+</main>
+</body>
+</html>
