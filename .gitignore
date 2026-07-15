@@ -19,10 +19,6 @@ venv/
 # MacOS
 .DS_Store
 
-# Checkpoints and large binaries
-*.pt
-*.ckpt
-
 # Logs
 *.log
 
