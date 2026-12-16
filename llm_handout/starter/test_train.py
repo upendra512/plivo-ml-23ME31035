@@ -1,0 +1,24 @@
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from contextlib import redirect_stderr
+
+import torch
+import train
+
+
+class TrainerTests(unittest.TestCase):
+    def test_batch_includes_last_target_token(self):
+        ids = torch.tensor([1, 2, 3, 4])
+        x, y = train.get_batch(ids, 3, 1, "cpu")
+        self.assertEqual(x.tolist(), [[1, 2, 3]])
+        self.assertEqual(y.tolist(), [[2, 3, 4]])
+        with patch("torch.randint", return_value=torch.tensor([1])) as draw:
+            x, y = train.get_batch(ids, 2, 1, "cpu")
+            draw.assert_called_once_with(2, (1,))
+            self.assertEqual(y.tolist(), [[3, 4]])
+        with self.assertRaisesRegex(ValueError, "at least 5 tokens"):
+            train.get_batch(ids, 4, 1, "cpu")

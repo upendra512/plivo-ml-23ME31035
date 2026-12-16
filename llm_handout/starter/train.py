@@ -24,7 +24,10 @@ GRAD_CLIP = 1.0
 
 
 def get_batch(ids, block, batch, device):
-    ix = torch.randint(len(ids) - block - 1, (batch,))
+    num_starts = len(ids) - block
+    if num_starts < 1:
+        raise ValueError(f"Training requires at least {block + 1} tokens, got {len(ids)}")
+    ix = torch.randint(num_starts, (batch,))
     x = torch.stack([ids[i:i + block] for i in ix])
     y = torch.stack([ids[i + 1:i + 1 + block] for i in ix])
     return x.to(device), y.to(device)
