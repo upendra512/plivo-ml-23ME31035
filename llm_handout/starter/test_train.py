@@ -22,3 +22,10 @@ class TrainerTests(unittest.TestCase):
             self.assertEqual(y.tolist(), [[3, 4]])
         with self.assertRaisesRegex(ValueError, "at least 5 tokens"):
             train.get_batch(ids, 4, 1, "cpu")
+
+    def test_bad_training_arguments_fail_before_opening_corpus(self):
+        for flag, value in [("--steps", "0"), ("--steps", "2001"), ("--batch", "0"),
+                            ("--log_every", "0"), ("--lr", "nan"), ("--lr", "-1")]:
+            with self.subTest(flag=flag, value=value), patch.object(sys, "argv", ["train.py", "--data", "unused", flag, value]), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                train.main()
+            self.assertEqual(raised.exception.code, 2)

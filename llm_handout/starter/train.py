@@ -11,6 +11,7 @@ HARD CAPS (checked at grading, violations = disqualified run):
     python train.py --data ../data/train_corpus.txt --steps 2000 --out ckpt.pt
 """
 import argparse
+import math
 import time
 
 import torch
@@ -43,7 +44,12 @@ def main():
     ap.add_argument("--out", default="ckpt.pt")
     ap.add_argument("--log_every", type=int, default=100)
     args = ap.parse_args()
-    assert args.steps <= MAX_STEPS, f"cap: max {MAX_STEPS} steps"
+    if not 1 <= args.steps <= MAX_STEPS:
+        ap.error(f"--steps must be between 1 and {MAX_STEPS}")
+    if args.batch < 1 or args.log_every < 1:
+        ap.error("--batch and --log_every must be positive")
+    if not math.isfinite(args.lr) or args.lr <= 0:
+        ap.error("--lr must be a positive finite number")
     torch.manual_seed(args.seed)
     device = "cpu"
 
@@ -58,7 +64,8 @@ def main():
     model = GPT(cfg).to(device)
     n = model.n_params()
     print(f"model: {n:,} params")
-    assert n <= MAX_PARAMS, f"cap: max {MAX_PARAMS:,} params"
+    if n > MAX_PARAMS:
+        ap.error(f"model has {n:,} parameters, exceeding the {MAX_PARAMS:,} cap")
 
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr,
                             weight_decay=0.1)
