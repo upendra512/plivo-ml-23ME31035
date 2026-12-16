@@ -29,3 +29,12 @@ class TrainerTests(unittest.TestCase):
             with self.subTest(flag=flag, value=value), patch.object(sys, "argv", ["train.py", "--data", "unused", flag, value]), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
                 train.main()
             self.assertEqual(raised.exception.code, 2)
+
+    def test_failed_save_preserves_checkpoint_and_cleans_up(self):
+        with tempfile.TemporaryDirectory() as work:
+            destination = Path(work) / "ckpt.pt"
+            train.save_checkpoint({"steps": 2}, destination)
+            with patch.object(torch, "save", side_effect=OSError("simulated write failure")), self.assertRaises(OSError):
+                train.save_checkpoint({"steps": 3}, destination)
+            self.assertEqual(torch.load(destination, weights_only=True), {"steps": 2})
+            self.assertEqual(list(destination.parent.iterdir()), [destination])

@@ -12,6 +12,9 @@ HARD CAPS (checked at grading, violations = disqualified run):
 """
 import argparse
 import math
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 import time
 
 import torch
@@ -32,6 +35,17 @@ def get_batch(ids, block, batch, device):
     x = torch.stack([ids[i:i + block] for i in ix])
     y = torch.stack([ids[i + 1:i + 1 + block] for i in ix])
     return x.to(device), y.to(device)
+
+
+def save_checkpoint(checkpoint, destination):
+    destination = Path(destination)
+    with NamedTemporaryFile(dir=destination.parent, delete=False) as temp:
+        temp_path = Path(temp.name)
+    try:
+        torch.save(checkpoint, temp_path)
+        os.replace(temp_path, destination)
+    finally:
+        temp_path.unlink(missing_ok=True)
 
 
 def main():
@@ -88,7 +102,7 @@ def main():
 
     # every public config attribute is saved — if you add fields to Config,
     # they ride along automatically and evaluate.py rebuilds the same model
-    torch.save({"model": model.state_dict(),
+    save_checkpoint({"model": model.state_dict(),
                 "config": {k: getattr(cfg, k) for k in dir(cfg)
                            if not k.startswith("_")
                            and not callable(getattr(cfg, k))},
